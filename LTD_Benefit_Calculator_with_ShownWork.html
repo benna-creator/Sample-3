@@ -1,0 +1,204 @@
+
+<style>
+  body {
+    font-family: Arial, sans-serif;
+    padding: 20px;
+  }
+  table {
+    border-collapse: collapse;
+    width: 100%;
+    max-width: 1000px;
+    margin-bottom: 40px;
+  }
+  th, td {
+    border: 1px solid #ccc;
+    padding: 10px;
+    text-align: left;
+  }
+  input[type="text"], input[type="date"], input[type="number"] {
+    width: 100%;
+    box-sizing: border-box;
+  }
+  .output {
+    background-color: #f0f8ff;
+  }
+</style>
+
+
+<h2>🧮 Long-Term Disability Benefit Calculator</h2>
+<table>
+  <tr><th colspan="2">Claimant Information</th></tr>
+  <tr><td>Claimant Name</td><td><input type="text" id="claimant_name"></td></tr>
+</table>
+
+
+<table>
+  <tr><th colspan="2">Claim Details</th></tr>
+  <tr><td>DOB</td><td><input type="date" id="dob"></td></tr>
+  <tr><td>Full SSR</td><td><input type="date" id="full_ssr"></td></tr>
+  <tr><td>Last Day Worked</td><td><input type="date" id="ldw" onchange="calculate()"></td></tr>
+       <tr><td>Elimination Period (days)</td><td><input type="number" id="elim_period" oninput="calculate()"></td></tr>
+  <tr><td>Benefits Can Begin</td><td class="output" id="benefits_begin_display"></td></tr>
+  
+<tr>
+  <td>Were Any Benefits Paid?</td>
+  <td><input type="checkbox" id="benefits_paid" onchange="toggleBenefitsPaid()"></td>
+</tr>
+<tr id="benefits_end_row" style="display: none;">
+  <td>Benefits Ended</td>
+  <td><input type="date" id="benefits_end" onchange="calculate()"></td>
+</tr>
+
+  
+<tr><td>Benefit Maximum Age</td>
+    <td>
+        <input type="number" id="max_age_years" placeholder="Years" oninput="calculate()"> years
+        <input type="number" id="max_age_months" placeholder="Months" oninput="calculate()"> months
+    </td>
+</tr>
+<tr><td>Benefit Max Date</td><td class="output" id="max_date_display"></td></tr>
+
+  <tr><td>Total Days of Benefits Possible</td><td class="output" id="total_days"></td></tr>
+  <tr><td>Days of Benefits Unpaid Until Present</td><td class="output" id="days_unpaid"></td></tr>
+</table>
+
+<table>
+  <tr><th colspan="2">Benefit Details</th></tr>
+  <tr><td>Earnings</td><td><input type="number" id="earnings" oninput="calculate()"></td></tr>
+  <tr><td>LTD Percentage</td><td><input type="number" id="ltd_pct" value="60" oninput="calculate()"></td></tr>
+  <tr><td>Minimum Payment</td><td><input type="number" id="min_payment" oninput="calculate()"></td></tr>
+       <tr><td>Maximum Payment</td><td><input type="number" id="max_payment" oninput="calculate()"></td></tr>
+  <tr><td>Monthly LTD Benefit</td><td class="output" id="monthly_benefit"></td></tr>
+  <tr><td>Daily LTD Benefit</td><td class="output" id="daily_benefit"></td></tr>
+  <tr><td>Own Occupation Period (days)</td><td><input type="number" id="own_occ_days" oninput="calculate()"></td></tr>
+</table>
+
+<table>
+  <tr><th colspan="2">SSDI Reduction</th></tr>
+  <tr>
+    <td>SSDI Approved?</td>
+    <td><input type="checkbox" id="ssdi_approved" onchange="toggleSSDIInputs()"></td>
+  </tr>
+</table>
+
+<table id="ssdi_inputs" style="display: none;">
+  <tr><td>SSDI Begins</td><td><input type="date" id="ssdi_begins" onchange="calculate()"></td></tr>
+  <tr><td>SSDI Monthly Benefit</td><td><input type="number" id="ssdi_amt" oninput="calculate()"></td></tr>
+  <tr><td>Reduced Benefit Amount (Monthly)</td><td class="output" id="reduced_benefit"></td></tr>
+</table>
+
+<table>
+  <tr><th colspan="2">Calculated Values</th></tr>
+  <tr><td>Own Occupation Value</td><td class="output" id="own_occ_value_detail"></td></tr>
+  <tr><td>Present Value</td><td class="output" id="present_value_detail"></td></tr>
+  <tr><td>Total Claim Value</td><td class="output" id="total_value_detail"></td></tr>
+</table>
+
+<button onclick="window.print()" style="padding: 10px 20px; font-size: 16px; margin-top: 20px;">🖨️ Print / Save to PDF</button>
+
+<script>
+function toggleSSDIInputs() {
+  const approved = document.getElementById("ssdi_approved").checked;
+  document.getElementById("ssdi_inputs").style.display = approved ? "table" : "none";
+  calculate();
+}
+
+function calculate() {
+  
+  const ldw = new Date(document.getElementById("ldw").value);
+  const elimDays = parseInt(document.getElementById("elim_period").value) || 0;
+  let beginDate = new Date(ldw);
+  if (!isNaN(ldw) && elimDays > 0) {
+    beginDate.setDate(ldw.getDate() + elimDays);
+    document.getElementById("benefits_begin_display").textContent = beginDate.toISOString().split('T')[0];
+  } else {
+    beginDate = new Date(NaN);
+    document.getElementById("benefits_begin_display").textContent = "";
+  }
+    
+  
+  const dob = new Date(document.getElementById("dob").value);
+  const ageYears = parseInt(document.getElementById("max_age_years").value) || 0;
+  const ageMonths = parseInt(document.getElementById("max_age_months").value) || 0;
+  let maxDate = new Date(dob);
+  if (!isNaN(dob)) {
+    maxDate.setFullYear(dob.getFullYear() + ageYears);
+    maxDate.setMonth(maxDate.getMonth() + ageMonths);
+    
+    maxDate.setDate(maxDate.getDate() - 1);
+    document.getElementById("max_date_display").textContent = maxDate.toISOString().split('T')[0];
+    
+  } else {
+    maxDate = new Date(NaN);
+    document.getElementById("max_date_display").textContent = "";
+  }
+
+  const today = new Date();
+
+  const earnings = parseFloat(document.getElementById("earnings").value) || 0;
+  const ltdPct = parseFloat(document.getElementById("ltd_pct").value) || 0;
+  const minPayment = parseFloat(document.getElementById("min_payment").value) || 0;
+  const ownOccDays = parseFloat(document.getElementById("own_occ_days").value) || 0;
+
+  let ssdiApproved = document.getElementById("ssdi_approved").checked;
+  let ssdiMonthly = ssdiApproved ? (parseFloat(document.getElementById("ssdi_amt").value) || 0) : 0;
+
+  // Calculate total benefit days
+  let totalDays = 0;
+  if (!isNaN(beginDate) && !isNaN(maxDate)) {
+    totalDays = Math.floor((maxDate - beginDate) / (1000 * 60 * 60 * 24)) + 1;
+    document.getElementById("total_days").textContent = totalDays;
+  }
+
+  // Calculate unpaid days until today
+  let unpaidDays = 0;
+  if (!isNaN(beginDate)) {
+    unpaidDays = Math.floor((today - beginDate) / (1000 * 60 * 60 * 24)) + 1;
+    unpaidDays = unpaidDays > 0 ? unpaidDays : 0;
+    document.getElementById("days_unpaid").textContent = unpaidDays;
+  }
+
+  // Calculate monthly and daily LTD benefit
+  let monthlyBenefit = earnings * (ltdPct / 100);
+  const maxPayment = parseFloat(document.getElementById("max_payment").value) || Infinity;
+  monthlyBenefit = Math.min(Math.max(monthlyBenefit, minPayment), maxPayment);
+  const dailyBenefit = (monthlyBenefit * 12 / 360).toFixed(2);
+  document.getElementById("monthly_benefit").textContent = `$${monthlyBenefit.toFixed(2)}`;
+  document.getElementById("daily_benefit").textContent = `$${dailyBenefit}`;
+
+  // Calculate reduced monthly and daily benefit if SSDI applies
+  let reducedMonthly = ssdiApproved ? Math.max(monthlyBenefit - ssdiMonthly, 0) : monthlyBenefit;
+  reducedMonthly = Math.min(Math.max(reducedMonthly, minPayment), maxPayment);
+  let reducedDaily = (reducedMonthly * 12 / 360).toFixed(2);
+  document.getElementById("reduced_benefit").textContent = `$${reducedMonthly.toFixed(2)}`;
+
+  // Calculate own occupation and present value
+  const ownOccValue = (dailyBenefit * ownOccDays).toFixed(2);
+  const presentValue = (dailyBenefit * unpaidDays).toFixed(2);
+  document.getElementById("own_occ_value_detail").textContent = `${ownOccDays} days × $${dailyBenefit} = $${ownOccValue}`;
+  document.getElementById("present_value_detail").textContent = `${unpaidDays} days × $${dailyBenefit} = $${presentValue}`;
+
+  // Estimate total value based on SSDI logic
+  const beforeSSDI = Math.floor(totalDays / 2);
+  const afterSSDI = totalDays - beforeSSDI;
+  const totalValue = ssdiApproved
+    ? ((dailyBenefit * beforeSSDI) + (reducedDaily * afterSSDI)).toFixed(2)
+    : (dailyBenefit * totalDays).toFixed(2);
+
+  
+    if (ssdiApproved) {
+      document.getElementById("total_value_detail").textContent = `${beforeSSDI} days × $${dailyBenefit} + ${afterSSDI} days × $${reducedDaily} = $${totalValue}`;
+    } else {
+      document.getElementById("total_value_detail").textContent = `${totalDays} days × $${dailyBenefit} = $${totalValue}`;
+    }
+    
+}
+</script>
+
+<script>
+function toggleBenefitsPaid() {
+  const paid = document.getElementById("benefits_paid").checked;
+  document.getElementById("benefits_end_row").style.display = paid ? "table-row" : "none";
+  calculate();
+}
+</script>
